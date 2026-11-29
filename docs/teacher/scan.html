@@ -5,14 +5,32 @@
 .scanHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .scanTally{display:inline-flex;gap:5px;align-items:baseline;font-size:12px;font-variant-numeric:tabular-nums;background:#eaf1fc;color:#1b406e;border-radius:999px;padding:5px 9px}
 #back{font-size:13px;padding:8px 11px;white-space:nowrap}#back[hidden]{display:none}#backHint{font-size:12px;color:#6a7d95}
+ .scanCounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.scanCounts .scanTally{display:grid;justify-content:start;gap:2px;padding:8px 12px;border-radius:12px;background:#eaf2fc;color:#143a63}
+.scanCounts strong{font-size:23px;line-height:1.15}.scanCounts #scanQueue{background:#fff4df;color:#754600}
+#latestScan{padding:13px;margin:10px 0;border:1px solid #d9e5f3;border-inline-start:5px solid #557b9d;border-radius:10px;background:#f0f5fc}
+#latestScan[data-tone=success]{background:#e9f7ef;border-inline-start-color:#197447;color:#134f35}
+#latestScan[data-tone=warning]{background:#fff4df;border-inline-start-color:#9a620b;color:#663e08}
+#latestScan[data-tone=error]{background:#ffeded;border-inline-start-color:#b02f43;color:#812235}
+#latestName{display:block;font-size:clamp(21px,5vw,32px);overflow-wrap:anywhere}
+#latestRoom{display:block;margin:4px 0 6px}#latestStatus{font-weight:750}
+#latestRoom[hidden],#latestName[hidden]{display:none}
+#result:empty{display:none}
 </style></head><body><main><div class="top"><h1>▣ KDTC • สแกนเช็กชื่อเข้าเรียน</h1><p>ระบบเช็กชื่อครูผู้สอน</p></div>
-<div class="card"><div class="scanHeader"><button type="button" class="alt" id="back" hidden>← กลับไปหน้าหลัก</button><span class="scanTally" role="status">สแกนแล้ว <strong id="scanCount">—</strong> คน</span></div>
+<div class="card"><div class="scanHeader"><button type="button" class="alt" id="back" hidden>← กลับไปหน้าหลัก</button></div>
 <p id="backHint" hidden>ปิดแท็บนี้เพื่อกลับไปยังคาบเดิม</p>
-<div class="info" id="linkState">กำลังเตรียมกล้องสแกน…</div><div class="read" id="reader"></div>
+<div class="info" id="linkState">กำลังเตรียมกล้องสแกน…</div><div class="scanCounts">
+  <span class="scanTally">บันทึกแล้ว <strong id="scanCount">—</strong></span>
+  <span class="scanTally">รอบันทึก <strong id="scanQueue">0</strong></span>
+</div>
+<div id="latestScan" role="status" aria-atomic="true" hidden>
+  <strong id="latestName" hidden></strong><span id="latestRoom" hidden></span><span id="latestStatus"></span>
+</div>
+<div class="read" id="reader"></div>
 <div class="controls"><button id="start">เปิดกล้องสแกน</button><button class="alt" id="stop">หยุดกล้อง</button></div>
 <form id="manual"><label for="studentId" class="info">เครื่องอ่าน / กรอกรหัสนักเรียน</label><input id="studentId" inputmode="text" autocomplete="off" placeholder="รหัสนักเรียน / QR"><div class="controls"><button type="submit">เช็กชื่อ</button></div></form>
 <div class="msg" id="result" role="status">พร้อมรับข้อมูลจาก QR</div>
-<div class="info" id="scanQueue" role="status" hidden></div>
+
 <small>แสดงผลการเช็กชื่อทันทีผ่านระบบกลาง KDTC</small></div><footer>วิทยาลัยเทคนิคกาญจนดิษฐ์</footer>
 </main>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><script>
@@ -27,8 +45,7 @@ const recentlySeen=new Map();
 const MAX_QUEUE=8;
 function showQueue(){
  const label=$('scanQueue');
- label.hidden=!pending&&!queue.length;
- label.textContent=queue.length?'รอบันทึกอีก '+queue.length+' รายการ':pending?'กำลังรอยืนยันจากระบบ':'';
+ label.textContent=String(queue.length+(pending?1:0));
 }
 $('back').hidden=embedded||!window.opener;
 function updateCount(count){
@@ -65,7 +82,18 @@ window.addEventListener('message',event=>{
   clearTimeout(slowTimer);clearTimeout(timeoutTimer);
   pending=null;
   const say=r.ok?(r.duplicate?'สแกนซ้ำ':r.status==='PRESENT'?'ผ่านครับ':r.status==='LATE'?'สายแล้วครับ':r.status==='LEAVE'?'บันทึกลาแล้วครับ':'ขาดครับ'):(r.error||'บันทึกไม่สำเร็จ');
-  msg(say,!!r.ok);
+  const latest=$('latestScan'),name=$('latestName'),room=$('latestRoom');
+  name.textContent=r.ok&&typeof r.name==='string'?r.name:'';
+  room.textContent=r.ok&&r.classId?'ห้อง '+r.classId:'';
+  name.hidden=!name.textContent;
+  room.hidden=!room.textContent;
+  $('latestStatus').textContent=!r.ok?say:r.duplicate?'สแกนซ้ำ · เคยบันทึกแล้ว':
+   r.status==='LATE'?'บันทึกแล้ว · สาย':r.status==='ABSENT'?'เลยเวลา · บันทึกเป็นขาด':
+   r.status==='LEAVE'?'บันทึกแล้ว · ลา':'บันทึกสำเร็จ · มาเรียน';
+  latest.dataset.tone=!r.ok||(!r.duplicate&&r.status==='ABSENT')?'error':
+   r.duplicate||r.status==='LATE'?'warning':'success';
+  latest.hidden=false;
+  $('result').textContent='';
   speak(r.ok?say:'ไม่ผ่านครับ');
   sendNext();
  }
