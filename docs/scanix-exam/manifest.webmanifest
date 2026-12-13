@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "SCANIX EXAM",
+  "short_name": "SCANIX EXAM",
+  "lang": "th",
+  "description": "ระบบตรวจข้อสอบฟรีบนอุปกรณ์",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef3f8",
+  "theme_color": "#10243c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
